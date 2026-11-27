@@ -1186,8 +1186,8 @@
   // =========================================================================
   // 1. PERMANENT SUPABASE CONFIGURATION — NEW PROJECT ONLY
   // =========================================================================
-  const DEFAULT_SUPABASE_URL = "https://aasukxtuigvluuhcevic.supabase.co";
-  const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_p51zt3G2rR2XDtD1lhrvJA_n7Eeo3fE";
+  const DEFAULT_SUPABASE_URL = "https://dxywfswyhrdgmxrzizqs.supabase.co ";
+  const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_aYTsabN9kEH-IFLDA6dZ8Q_bLrBGov0";
 
   const ADMIN_SESSION_KEY = "bhs_admin_session_v1";
   const STORAGE_KEYS = {
@@ -1245,7 +1245,7 @@
     try {
       localStorage.setItem(STORAGE_KEYS.SB_URL, DEFAULT_SUPABASE_URL);
       localStorage.setItem(STORAGE_KEYS.SB_KEY, DEFAULT_SUPABASE_ANON_KEY);
-      localStorage.setItem("bhs_supabase_config_version", "aasukxtuigvluuhcevic_v3");
+      localStorage.setItem("bhs_supabase_config_version", "dxywfswyhrdgmxrzizqs");
     } catch (storageError) {
       console.warn("Browser storage unavailable; using hardcoded Supabase configuration.", storageError);
     }
