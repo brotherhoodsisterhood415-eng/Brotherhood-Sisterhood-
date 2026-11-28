@@ -1292,8 +1292,8 @@
   // =========================================================================
   // 1. SUPABASE CONFIGURATION (Hardcode your credentials here OR via Cloud Setup UI)
   // =========================================================================
-  const DEFAULT_SUPABASE_URL = "https://yebcbaewzbrrtfrakwtw.supabase.co";
-  const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_DBhXi90RcXW7OOMsBwuDNQ_kU51-4Vp";
+  const DEFAULT_SUPABASE_URL = "https://dxywfswyhrdgmxrzizqs.supabase.co";
+  const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_aYTsabN9kEH-IFLDA6dZ8Q_bLrBGov0";
 
   // Local HTML-owned administrator password verifier. No password is sent to Supabase.
   const ADMIN_PASSWORD_SALT = "63b7208faab34ed0841b610c2bca026d";
@@ -1388,7 +1388,6 @@
     const { url, key, isConfigured } = getActiveSupabaseConfig();
     if (!isConfigured || typeof window.supabase === "undefined") {
       setSyncUIState(false, "Local Offline Demo Mode");
-      return;
     }
 
     try {
