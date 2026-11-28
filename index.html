@@ -1354,6 +1354,179 @@
     }, 3600);
   }
 
+  <script>
+  (function () {
+    const SUPABASE_URL = "https://dxywfswyhrdgmxrzizqs.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aYTsabN9kEH-IFLDA6dZ8Q_bLrBGov0";
+
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      console.error("Supabase JS v2 client did not load.");
+      return;
+    }
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    let membersCache = [];
+    let realtimeChannel = null;
+
+    function setSyncIndicator(state, label) {
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-status-text");
+      if (text && label) text.textContent = label;
+      if (!dot) return;
+
+      dot.classList.remove("bg-slate-400", "bg-amber-400", "bg-emerald-400", "bg-rose-400");
+      if (state === "live") {
+        dot.classList.add("bg-emerald-400");
+      } else if (state === "connecting") {
+        dot.classList.add("bg-amber-400");
+      } else {
+        dot.classList.add("bg-rose-400");
+      }
+    }
+
+    function updateMemberCount() {
+      const countEl = document.getElementById("member-count");
+      if (countEl) countEl.textContent = String(membersCache.length);
+    }
+
+    function renderSyncedDirectory() {
+      const grid = document.getElementById("directory-grid");
+      if (!grid) return;
+
+      const searchVal = (document.getElementById("search-members")?.value || "").trim().toLowerCase();
+      const statusVal = document.getElementById("filter-status")?.value || "ALL";
+
+      const filtered = membersCache.filter((m) => {
+        const matchesStatus = statusVal === "ALL" || m.approval_status === statusVal;
+        const hay = [
+          m.member_no,
+          m.full_name,
+          m.phone,
+          m.residence,
+          m.national_id
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        const matchesSearch = !searchVal || hay.includes(searchVal);
+        return matchesStatus && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-sm opacity-80">No matching members found in cloud registry.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((m) => {
+          const isApproved = m.approval_status === "Approved";
+          const badgeClass = isApproved
+            ? "bg-emerald-700/80 text-white border-emerald-300/40"
+            : "bg-amber-700/80 text-white border-amber-300/40";
+          const safeName = (m.full_name || "Unnamed").replace(/</g, "&lt;");
+          const safeNo = (m.member_no || "").replace(/</g, "&lt;");
+          const safePhone = (m.phone || "").replace(/</g, "&lt;");
+          const safeRes = (m.residence || "—").replace(/</g, "&lt;");
+
+          return `
+            <div class="rounded-xl border border-slate-200 p-4 bg-white space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-mono opacity-80">${safeNo}</div>
+                  <div class="font-bold text-base">${safeName}</div>
+                </div>
+                <span class="px-2 py-0.5 text-[11px] font-bold rounded-full border ${badgeClass}">
+                  ${isApproved ? "Approved" : "Pending"}
+                </span>
+              </div>
+              <div class="text-xs space-y-1 opacity-90">
+                <div><strong>Phone:</strong> ${safePhone || "—"}</div>
+                <div><strong>Residence:</strong> ${safeRes}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function loadInitialMembers() {
+      setSyncIndicator("connecting", "Syncing Cloud...");
+      const { data, error } = await db
+        .from("members")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Failed to fetch members:", error.message);
+        setSyncIndicator("error", "Cloud Sync Error");
+        return;
+      }
+
+      membersCache = data || [];
+      window.bhsCloudMembers = membersCache;
+      updateMemberCount();
+      renderSyncedDirectory();
+    }
+
+    function applyRealtimePayload(payload) {
+      const { eventType, new: newRow, old: oldRow } = payload;
+
+      if (eventType === "INSERT" && newRow) {
+        const exists = membersCache.some((row) => row.id === newRow.id);
+        if (!exists) {
+          membersCache = [newRow, ...membersCache];
+        }
+      } else if (eventType === "UPDATE" && newRow) {
+        membersCache = membersCache.map((row) => (row.id === newRow.id ? newRow : row));
+      } else if (eventType === "DELETE" && oldRow) {
+        membersCache = membersCache.filter((row) => row.id !== oldRow.id);
+      }
+
+      window.bhsCloudMembers = membersCache;
+      updateMemberCount();
+      renderSyncedDirectory();
+      if (typeof window.renderDirectory === "function") {
+        window.renderDirectory();
+      }
+    }
+
+    function subscribeToMembersRealtime() {
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = db
+        .channel("public:members:realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "members" },
+          (payload) => {
+            applyRealtimePayload(payload);
+          }
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setSyncIndicator("live", "Live Cloud Connected");
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setSyncIndicator("error", "Realtime Reconnecting...");
+          } else {
+            setSyncIndicator("connecting", `Cloud: ${status}`);
+          }
+        });
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      await loadInitialMembers();
+      subscribeToMembersRealtime();
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+      }
+    });
+  })();
+
   // =========================================================================
   // 3. SUPABASE INITIALIZATION & REAL-TIME SYNC ENGINE
   // =========================================================================
